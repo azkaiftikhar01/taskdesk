@@ -69,6 +69,16 @@ function parseTime(t: string): [number, number] | null {
   return h < 24 && min < 60 ? [h, min] : null;
 }
 
+/** A time after a part of the day ("tonight 9", "this afternoon at 3"): a bare hour from 1 to 11, with no am or pm,
+ * is read in that part's half of the day, so "tonight 9" is 21:00 and not 9:00 that morning. An hour with am or pm,
+ * with "uhr" or "h", or of 12 and up stays as written. */
+function timeInPart(rest: string, part: [number, number]): [number, number] | null {
+  const t = parseTime(rest);
+  if (!t || part[0] < 12) return t;
+  const bare = /^(?:(?:at|um) )?\d{1,2}(?:[:.]\d{2})?$/.test(rest.trim());
+  return bare && t[0] >= 1 && t[0] < 12 ? [t[0] + 12, t[1]] : t;
+}
+
 /** A day at the start of `s` and what is left after it. `time` is the day's own default time (tonight = 18:00). */
 function parseDay(s: string, now: Date): { day: Date; rest: string; time?: [number, number]; calendar?: boolean; year?: boolean } | null {
   const words = s.split(' ');
@@ -158,7 +168,7 @@ export function parseWhen(text: string, nowMs = Date.now()): number | null {
 
   const day = parseDay(s, now);
   if (day) {
-    const t = day.rest ? parseTime(day.rest) : (day.time ?? [9, 0]);
+    const t = day.rest ? (day.time ? timeInPart(day.rest, day.time) : parseTime(day.rest)) : (day.time ?? [9, 0]);
     if (!t) return null;
     let d = at(day.day, ...t);
     // A date without a year that has passed means next year ("24.12." in January is fine either way).
@@ -282,6 +292,8 @@ export function suggestWhen(text: string, nowMs = Date.now(), max = 8): Suggesti
     const q = (t: string) => parseWhen(`${day.toLowerCase()} ${t}`.trim(), nowMs);
     if (h > 23) return [];
     if (h === 0 || h > 12) return [[`${base}${h}:00`.trim(), q(`${h}:00`)]];
+    // Tonight is only PM: "tonight 9" never offers 9 in the morning.
+    if (/^tonight$/i.test(day)) return [[`${base}${hourLabel(h, 'pm')}`, q(`${h}pm`)]];
     // Daytime first: 1–7 most likely PM, 8–11 AM, 12 noon.
     const pmFirst = h <= 7 || h === 12;
     const am: [string, number | null] = [`${base}${hourLabel(h, 'am')}`, q(`${h}am`)];

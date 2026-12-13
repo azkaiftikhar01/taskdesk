@@ -125,6 +125,33 @@ test('explicit times override the default for this part of the day', () => {
   assert.deepEqual(suggestWhen('this evening at 25:00', NOW), []);
 });
 
+test('a bare hour after tonight or this afternoon or evening is in that part of the day', () => {
+  // At 8:00 "tonight 9" was 9:00 that morning, and later in the day it was not read at all.
+  const MORNING = d(2026, 11, 20, 8);
+  for (const now of [MORNING, NOW]) {
+    for (const [query, time] of [
+      ['tonight 9', d(2026, 11, 20, 21)],
+      ['tonight at 9', d(2026, 11, 20, 21)],
+      ['tonight 9:30', d(2026, 11, 20, 21, 30)],
+      ['this evening 8', d(2026, 11, 20, 20)],
+      ['this evening at 8', d(2026, 11, 20, 20)],
+      ['this afternoon at 3', d(2026, 11, 20, 15)],
+    ] as const) {
+      assert.equal(parseWhen(query, now), time, query);
+      assert.equal(suggestWhen(query, now)[0]?.at, time, query);
+    }
+  }
+  // Written out, the time stays as written.
+  assert.equal(parseWhen('tonight 9pm', MORNING), d(2026, 11, 20, 21));
+  assert.equal(parseWhen('tonight 21:00', MORNING), d(2026, 11, 20, 21));
+  assert.equal(parseWhen('this afternoon 12:30', MORNING), d(2026, 11, 20, 12, 30));
+  assert.equal(parseWhen('this morning 10', MORNING), d(2026, 11, 20, 10));
+  // A day without a part keeps today's rule: "fri 9" is 9:00.
+  assert.equal(parseWhen('fri 9', NOW), d(2026, 11, 27, 9));
+  // Tonight offers no morning hour.
+  assert.deepEqual(suggestWhen('tonight 9', MORNING).map((s) => s.label), ['Tonight 9 PM']);
+});
+
 test('a yearless February 29 reminder uses the next leap day', () => {
   assert.equal(parseWhen('Feb 29', d(2027, 3, 1)), d(2028, 2, 29));
   assert.equal(parseWhen('29.2. 10:30', d(2028, 2, 29, 10)), d(2028, 2, 29, 10, 30));
@@ -175,7 +202,7 @@ test('every suggestion label names the time it sets', () => {
   assert.deepEqual(rows.map((s) => s.label), ['This weekend', 'This week']);
   assert.deepEqual(rows.map((s) => s.at), [d(2026, 11, 21), d(2026, 11, 23)]);
   // A label that parseWhen cannot read back as the same time is a label that lies about the row.
-  for (const q of ['this week', 'this we', 'next week', 'tomorrow', 'tom eve', 'fri 3', 'dec 24', '2', 'tonight', 'next fr', 'in 2 hours', '3pm']) {
+  for (const q of ['this week', 'this we', 'next week', 'tomorrow', 'tom eve', 'fri 3', 'dec 24', '2', 'tonight', 'tonight 9', 'next fr', 'in 2 hours', '3pm']) {
     for (const s of suggestWhen(q, NOW)) assert.equal(parseWhen(s.label, NOW), s.at, `${q} → ${s.label}`);
   }
 });
