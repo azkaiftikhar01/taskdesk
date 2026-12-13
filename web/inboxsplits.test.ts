@@ -59,6 +59,17 @@ test("splitOf: search and channel splits first (tab order), then Important, then
   assert.equal(splitOf(th("e", { source: "s" }), swapped, sources, now), "ch-slack");
 });
 
+test("splitOf: a search split with -from: takes everyone but that sender", () => {
+  const splits: InboxSplit[] = [
+    { id: "people", kind: "query", value: "-from:github.com" },
+    { id: "other", kind: "other" },
+  ];
+  const gh = th("g", { people: ["GitHub"], messages: [{ id: "m", from: "GitHub", addr: "notifications@github.com", at: now, text: "x" }] });
+  // It used to take only the GitHub mail, the one sender it was made to leave out.
+  assert.equal(splitOf(gh, splits, sources, now), "other");
+  assert.equal(splitOf(th("a"), splits, sources, now), "people");
+});
+
 test("splitLists: each open conversation in one split, the agent's groups kept; Done and Later stay out", () => {
   const splits = splitsOf(null, sources);
   const ts = [

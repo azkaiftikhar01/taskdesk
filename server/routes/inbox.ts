@@ -189,6 +189,7 @@ export async function search(person: string | null, q: string): Promise<{ q: str
             const thread = byExt.get(`${s.id}|${h.ext}`);
             // A connector cannot apply Taskdesk's local snooze state.
             if (parsed.in === 'snoozed' && (thread?.snoozeUntil ?? 0) <= now) continue;
+            if (parsed.notSnoozed && (thread?.snoozeUntil ?? 0) > now) continue;
             hits.push({ ...h, source: s.id, ...(thread ? { known: thread.id } : {}) });
           }
           return hits;

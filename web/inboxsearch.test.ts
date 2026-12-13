@@ -2,7 +2,7 @@
 // channels' own search gets.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gmailQuery, highlight, marksOf, matchThread, parseSearch, searchThreads, slackQuery, snippetOf } from "./inboxsearch.ts";
+import { gmailQuery, highlight, marksOf, matchThread, parseSearch, searchesLocally, searchThreads, slackQuery, snippetOf } from "./inboxsearch.ts";
 import type { InboxThread } from "./inbox-rules.ts";
 
 const now = 1_800_000_000_000;
@@ -69,6 +69,31 @@ test("matchThread: from:, to:, subject:, is:unread, has:attachment, in:", () => 
   assert.ok(!matchThread(later, parseSearch("in:inbox"), now));
   assert.ok(!matchThread(th("s"), parseSearch("is:starred"), now), "the Inbox does not know stars: Gmail's search finds them");
   assert.ok(matchThread({ ...th("s"), starred: true }, parseSearch("is:starred"), now));
+});
+
+test("matchThread: a minus leaves out what -from:, -to:, -subject: and -in:later name, as in Gmail", () => {
+  const s = parseSearch('-from:jane -to:"tim@example.com" -cc:bob -subject:invoice -in:later');
+  assert.deepEqual([s.from, s.to, s.subject], [[], [], []], "nothing is asked for");
+  assert.deepEqual([s.notFrom, s.notTo, s.notSubject, s.notSnoozed], [["jane"], ["tim@example.com", "bob"], ["invoice"], true]);
+  assert.equal(s.in, undefined);
+  assert.ok(searchesLocally(parseSearch("-from:jane")), "a search split can be only -from:");
+  const jane = th("j", { messages: [{ id: "1", from: "Jane Weber", addr: "jane@example.com", at: now, text: "hi", to: "tim@example.com" }] });
+  const bob = th("b", { people: ["Bob"], subject: "Lunch", messages: [{ id: "1", from: "Bob", addr: "bob@example.org", at: now, text: "hi", to: "ann@example.org" }] });
+  // It used to keep only Jane's conversation, the opposite of Gmail's search of the same text.
+  assert.deepEqual(searchThreads([jane, bob], "-from:example.com", now).map((t) => t.id), ["b"]);
+  assert.deepEqual(searchThreads([jane, bob], "-from:jane", now).map((t) => t.id), ["b"]);
+  assert.deepEqual(searchThreads([jane, bob], "-to:tim", now).map((t) => t.id), ["b"]);
+  assert.deepEqual(searchThreads([jane, bob], "-subject:pilot", now).map((t) => t.id), ["b"]);
+  assert.deepEqual(searchThreads([jane, bob], "hi -from:bob", now).map((t) => t.id), ["j"], "with words too");
+  const mine = th("m", { messages: [{ id: "1", from: "Tim", fromMe: true, at: now, text: "ok", to: "jane@example.com" }] });
+  assert.ok(!matchThread(mine, parseSearch("-from:me"), now));
+  assert.ok(matchThread(jane, parseSearch("-from:me"), now));
+  assert.ok(matchThread(mine, parseSearch("-to:me"), now), "only the person's own messages: nothing was sent to them");
+  assert.ok(!matchThread(jane, parseSearch("-to:me"), now));
+  const later = th("l", { snoozeUntil: now + 60_000 });
+  assert.ok(!matchThread(later, parseSearch("-in:later"), now));
+  assert.ok(matchThread(th("d", { state: "done" }), parseSearch("-in:later"), now));
+  assert.ok(matchThread(jane, parseSearch("-in:later"), now));
 });
 
 test("searchThreads: every view, newest first", () => {
