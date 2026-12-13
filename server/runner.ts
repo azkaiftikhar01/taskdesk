@@ -36,7 +36,7 @@ import { isAgentCommand, shownCommands, type SessionCommand } from '../web/slash
 import { type AskEv, answerNote, cardBeforeAnswer, closedNote, asksQuestion, leftNote, stateBefore } from './asks.ts';
 import { asPerson, currentPerson, getSettings, macTasksOf, useMacOf, userName } from './settings.ts';
 import { projectInstructions } from './projectcontext.ts';
-import { jobZone, nextCron } from './cronzone.ts';
+import { jobZone, nextCron, personZone } from './cronzone.ts';
 import { RANK_MAX, RANK_SYSTEM, rankPatches, rankPrompt, readRank } from './rank.ts';
 import { viewOf } from '../web/view.ts';
 import { isPriority } from '../web/priority.ts';
@@ -2640,7 +2640,7 @@ async function runLoopTurn(task: Task, run: Run, provider: Provider, message: st
     const tools = await loopTools(task, run);
     const toolEvents = new Map<string, string>();
     run.toolEvents = toolEvents;
-    const system = loopIntro(task.cwd, ownerName(task)) + agentAppend(ownerName(task), agentDevices(task), LOOP_WORDS) + (task.channel === 'whatsapp' ? whatsappNote(ownerName(task), chatNotesShown(task.owner ?? null, homeOf(task)), agentDevices(task), linkedLabels(task.owner ?? null)) : '') + (task.bot && !task.channel ? botChatNote({ id: task.id, bot: task.bot }, ownerName(task)) : !run.fresh ? nonBotScheduleNote(task, ownerName(task)) : '') + inboxAppend(task) + projectAppend(task) + (await memoryText(task, whoOf(task))) + LOOP_NOTE + loopInstructions(task.cwd);
+    const system = loopIntro(task.cwd, ownerName(task), personZone(task.owner)) + agentAppend(ownerName(task), agentDevices(task), LOOP_WORDS) + (task.channel === 'whatsapp' ? whatsappNote(ownerName(task), chatNotesShown(task.owner ?? null, homeOf(task)), agentDevices(task), linkedLabels(task.owner ?? null)) : '') + (task.bot && !task.channel ? botChatNote({ id: task.id, bot: task.bot }, ownerName(task)) : !run.fresh ? nonBotScheduleNote(task, ownerName(task)) : '') + inboxAppend(task) + projectAppend(task) + (await memoryText(task, whoOf(task))) + LOOP_NOTE + loopInstructions(task.cwd);
     const rawWindow = await loopWindow(provider, target.model, target.apiKey);
     const window = task.contextWindow ? Math.min(rawWindow, task.contextWindow) : rawWindow;
     const env = loopEnv(task);
