@@ -64,7 +64,8 @@ export function cronText(cron: string, brief = false) {
     return t('Every {n} min', { n: gap }) + tail;
   }
   const hStep = step(h, 24);
-  if (hStep && m?.length === 1) return t('Every {n} hours', { n: hStep }) + tail;
+  // Like "Hourly at :20", the full words keep the minute: 30 */2 runs at 0:30, 2:30, not on the hour.
+  if (hStep && m?.length === 1) return (m[0] === 0 || brief ? t('Every {n} hours', { n: hStep }) : t('Every {n} hours at :{min}', { n: hStep, min: String(m[0]).padStart(2, '0') })) + tail;
   if (/^\d+-\d+$/.test(h)) {
     // The last hour is inclusive, so */15 8-18 runs through 18:45.
     const [from, to] = h.split('-').map(Number);
